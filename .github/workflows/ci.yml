@@ -1,0 +1,47 @@
+# Continuous Integration: runs on every feature branch push and every pull request into main.
+name: CI
+
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+    branches: [main]
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check-site:
+    name: Check site
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every HTML page is well-formed enough to parse
+        run: |
+          set -e
+          files=$(git ls-files '*.html')
+          [ -n "$files" ] || { echo "No HTML pages found"; exit 1; }
+          for f in $files; do
+            grep -qi '<!doctype html>' "$f" || { echo "::error file=$f::missing <!DOCTYPE html>"; exit 1; }
+            grep -qi '</html>' "$f"         || { echo "::error file=$f::missing </html>"; exit 1; }
+            python3 -c "import html.parser,sys; html.parser.HTMLParser().feed(open(sys.argv[1],encoding='utf-8').read())" "$f"
+            echo "ok  $f ($(du -h "$f" | cut -f1))"
+          done
+
+  secrets-scan:
+    name: Secret scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
