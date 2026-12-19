@@ -33,6 +33,8 @@ jobs:
             python3 -c "import html.parser,sys; html.parser.HTMLParser().feed(open(sys.argv[1],encoding='utf-8').read())" "$f"
             echo "ok  $f ($(du -h "$f" | cut -f1))"
           done
+      - name: Every referenced file exists
+        run: python3 .github/scripts/check_refs.py .
 
   secrets-scan:
     name: Secret scan
